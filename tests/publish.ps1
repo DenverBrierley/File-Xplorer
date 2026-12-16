@@ -36,7 +36,7 @@ if ($LASTEXITCODE -or $tracked) { throw "Check tracked build files in the projec
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {
     New-Item -ItemType Directory -Path $source,$noHooks | Out-Null
-    $files = @('.gitignore','Cargo.toml','Cargo.lock','README.md','build.ps1','build.rs','assets/icon.rc','assets/xplorer.ico','assets/xplorer.png')
+    $files = @('.gitignore','Cargo.toml','Cargo.lock','README.md','build.ps1','build.rs','assets/icon.rc','assets/xplorer.ico','assets/xplorer.png','tests/sample.mp4','.github/workflows/windows.yml')
     foreach ($folder in 'src','assets','tests') {
         $files += Get-ChildItem -LiteralPath (Join-Path $project $folder) -File |
             Where-Object Extension -In '.rs','.ps1' | ForEach-Object { "$folder/$($_.Name)" }

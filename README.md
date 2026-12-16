@@ -33,7 +33,7 @@ Run these commands from the project folder in PowerShell.
 .\tests\publish.ps1
 ```
 
-The first command runs the Rust tests without replacing the running executable. Set `XPLORER_TEST_VIDEO` as described below to exercise MP4 playback.
+The first command runs the Rust tests without replacing the running executable. The MP4 test uses the generated 320 × 180 test pattern in `tests/sample.mp4` by default.
 
 The second command requires Git and a built copy of File Xplorer. It checks the Windows executable header, checks which files enter a test commit, and pushes a branch and version tag to a temporary local Git repository. It leaves your branch, index and remotes unchanged. No GitHub login or upload is involved. To check a different build, pass `-Executable .\target\release\xplorer.exe`.
 
@@ -44,10 +44,17 @@ Double-click a photo, song or video, or select one and press Enter. Use **Files*
 - **Photos** support JPEG, PNG, BMP, WebP, TIFF, GIF and ICO. Animated and multi-page files show one frame. Scroll to zoom, drag to pan, double-click to toggle zoom, press R to rotate the view, and use Left and Right to change photos. Rotation does not modify the original. Preview textures are limited to 4096 pixels per side or the device limit, whichever is smaller.
 - **Music and video** use Windows Media Foundation. Format support depends on installed codecs. Space toggles playback, Left and Right seek five seconds, and M toggles mute. The timeline and volume sliders are below the media.
 
-Close running copies before rebuilding. For the optional video integration test, set XPLORER_TEST_VIDEO to an absolute path to a 320 × 180 MP4 at least three seconds long before running build.ps1.
+Close running copies before rebuilding. To substitute another video, set XPLORER_TEST_VIDEO to an absolute path to a 320 × 180 MP4 at least three seconds long before running build.ps1.
 
 ## Search
 
 Ctrl+F focuses the search bar. The folder tag limits results to names in the current folder. Click its × to keep the query and search Everything across local drives, including removable drives. Click Everything to restore the folder filter. A blank global query waits for input. Right-click a match and choose Open file location to visit its parent folder.
 
 Search runs in the background and matches names, including extensions, without case sensitivity. It respects Hidden items and skips inaccessible locations, mapped network drives and recursion through reparse points such as junctions.
+
+
+## Pull requests
+
+GitHub Actions runs **File Xplorer Windows tests** for pull requests targeting main and for merge queues. The check runs the Rust tests, builds the release binary and rehearses publishing locally. The main ruleset requires this check on an up-to-date branch.
+
+Hosted runners use XPLORER_HEADLESS=1 to decode WAV and MP4 samples and verify seeking without an output device. Desktop runs also test real-time playback, pausing and video rendering through a Windows child window.

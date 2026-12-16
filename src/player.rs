@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(time(18.), "0:18");
     }
     #[test]
-    fn wav_playback() {
+    fn wav_decode_and_seek() {
         unsafe {
             RoInitialize(RO_INIT_SINGLETHREADED).unwrap();
         }
@@ -286,6 +286,11 @@ mod tests {
         bytes.extend(32000u32.to_le_bytes());
         bytes.resize(32044, 0);
         fs::write(&path, bytes).unwrap();
+        check_stream(&path, false).unwrap();
+        if headless() {
+            fs::remove_file(path).unwrap();
+            return;
+        }
         let p = Player::create(&path, None, 0.).unwrap();
         pump(600);
         assert!((p.seconds(true) - 2.).abs() < 0.05);
@@ -297,6 +302,85 @@ mod tests {
         drop(p);
         fs::remove_file(path).unwrap();
     }
+}
+
+#[cfg(test)]
+fn headless() -> bool {
+    std::env::var("XPLORER_HEADLESS").as_deref() == Ok("1")
+}
+
+// A hosted runner may have no audio endpoint or interactive video renderer.
+// Exercise the Media Foundation decoders on both desktop and headless Windows.
+#[cfg(test)]
+fn check_stream(path: &Path, video: bool) -> WinResult<()> {
+    struct Session;
+    impl Drop for Session {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = MFShutdown();
+            }
+        }
+    }
+    unsafe {
+        MFStartup(MF_VERSION, MFSTARTUP_FULL)?;
+        let _session = Session;
+        let url = ops::wide(path);
+        let reader = MFCreateSourceReaderFromURL(PCWSTR(url.as_ptr()), None)?;
+        let (stream, major, format) = if video {
+            (
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                MFMediaType_Video,
+                MFVideoFormat_NV12,
+            )
+        } else {
+            (
+                MF_SOURCE_READER_FIRST_AUDIO_STREAM,
+                MFMediaType_Audio,
+                MFAudioFormat_PCM,
+            )
+        };
+        let stream = stream.0 as u32;
+        let media = MFCreateMediaType()?;
+        media.SetGUID(&MF_MT_MAJOR_TYPE, &major)?;
+        media.SetGUID(&MF_MT_SUBTYPE, &format)?;
+        reader.SetCurrentMediaType(stream, None, &media)?;
+        let length = reader
+            .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)?;
+        let seconds = PropVariantToInt64(&length)? as f64 / TICKS;
+        if video {
+            assert!(seconds >= 2.99);
+            let size = reader
+                .GetCurrentMediaType(stream)?
+                .GetUINT64(&MF_MT_FRAME_SIZE)?;
+            assert_eq!((size >> 32, size as u32), (320, 180));
+        } else {
+            assert!((seconds - 2.).abs() < 0.05);
+        }
+        let read = || -> WinResult<i64> {
+            for _ in 0..10 {
+                let (mut flags, mut timestamp, mut sample) = (0, 0, None);
+                reader.ReadSample(
+                    stream,
+                    0,
+                    None,
+                    Some(&mut flags),
+                    Some(&mut timestamp),
+                    Some(&mut sample),
+                )?;
+                if let Some(sample) = sample {
+                    assert!(sample.GetTotalLength()? > 0);
+                    return Ok(timestamp);
+                }
+            }
+            panic!("No decoded sample from {}", path.display());
+        };
+        let first = read()?;
+        assert!(read()? > first);
+        // Seeking backwards to zero is deterministic even with sparse video keyframes.
+        reader.SetCurrentPosition(&windows::core::GUID::zeroed(), &PROPVARIANT::from(0_i64))?;
+        assert_eq!(read()?, first);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -314,12 +398,16 @@ fn pump(ms: u64) {
 }
 
 #[test]
-fn video_playback() {
-    let Some(file) = std::env::var_os("XPLORER_TEST_VIDEO") else {
-        return;
-    };
+fn video_decode_and_seek() {
+    let file = std::env::var_os("XPLORER_TEST_VIDEO")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sample.mp4"));
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED).unwrap();
+        check_stream(&file, true).unwrap();
+        if headless() {
+            return;
+        }
         let host = Surface(
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
