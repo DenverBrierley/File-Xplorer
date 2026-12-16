@@ -1,3 +1,4 @@
+param([switch]$TestOnly)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 if (Test-Path .build/rustup) {
@@ -10,13 +11,16 @@ if (Test-Path .build/rustup) {
     $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = "$rust\lib\rustlib\$native\bin\self-contained\x86_64-w64-mingw32-gcc.exe"
     $test = cargo rustc --release --locked --tests --message-format=json-render-diagnostics -- -C linker=x86_64-w64-mingw32-clang.exe -L "native=$lib" -C link-arg=-nostartfiles -C "link-arg=$lib/crt2.o" | ConvertFrom-Json | Where-Object { $_.profile.test -and $_.executable }
     if ($LASTEXITCODE) {exit $LASTEXITCODE}
+    if (!$test.executable) { throw 'Cargo did not produce a test executable.' }
     & $test.executable
     if ($LASTEXITCODE) {exit $LASTEXITCODE}
+    if ($TestOnly) { return }
     # Match LLVM's import library format while retaining the Rust GNU runtime.
     cargo rustc --release --locked -- -C linker=x86_64-w64-mingw32-clang.exe -L "native=$lib" -C link-arg=-nostartfiles -C "link-arg=$lib/crt2.o"
 } else {
     cargo test --release --locked
     if ($LASTEXITCODE) {exit $LASTEXITCODE}
+    if ($TestOnly) { return }
     cargo build --release --locked
 }
 if ($LASTEXITCODE) {exit $LASTEXITCODE}

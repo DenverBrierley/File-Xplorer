@@ -2,6 +2,8 @@
 mod browser;
 mod ops;
 mod player;
+#[cfg(test)]
+mod regression;
 mod search;
 mod share;
 mod titlebar;

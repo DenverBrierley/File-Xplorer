@@ -24,6 +24,19 @@ Copy uses four background workers. Existing names stop the operation without ove
 
 Run `.\build.ps1` in PowerShell from this folder to run tests and build the executable. This workspace contains a local Rust GNU toolchain and LLVM linker under .build. The script supplies the linker settings needed for that combination. On a clean checkout install stable Rust for Windows MSVC and the Visual Studio C++ build tools with a Windows SDK, then run the same script. The standalone executable does not require the build tools.
 
+## Tests
+
+Run these commands from the project folder in PowerShell.
+
+```powershell
+.\build.ps1 -TestOnly
+.\tests\publish.ps1
+```
+
+The first command runs the Rust tests without replacing the running executable. Set `XPLORER_TEST_VIDEO` as described below to exercise MP4 playback.
+
+The second command requires Git and a built copy of File Xplorer. It checks the Windows executable header, checks which files enter a test commit, and pushes a branch and version tag to a temporary local Git repository. It leaves your branch, index and remotes unchanged. No GitHub login or upload is involved. To check a different build, pass `-Executable .\target\release\xplorer.exe`.
+
 ## Built-in viewer
 
 Double-click a photo, song or video, or select one and press Enter. Use **Files** or Esc to return to the same folder. Page Up and Page Down browse files of the same media type in the current filtered list. Switching tabs closes the viewer. Use **Open externally** in the viewer or the right-click menu to use your Windows default app.
