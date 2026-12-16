@@ -1,0 +1,45 @@
+name: File Xplorer CI
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: file-xplorer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: File Xplorer Windows tests
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      XPLORER_HEADLESS: '1'
+      XPLORER_TEST_VIDEO: ${{ github.workspace }}\tests\sample.mp4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configure the Windows SDK and Rust
+        shell: pwsh
+        run: |
+          $kits = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' KitsRoot10
+          $rc = Get-ChildItem "$kits\bin\*\x64\rc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$rc) { throw 'Windows SDK resource compiler missing' }
+          $rc.DirectoryName >> $env:GITHUB_PATH
+          rustup default stable-x86_64-pc-windows-msvc
+
+      - name: Run Rust tests and build the release executable
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Check the executable and rehearse publishing locally
+        shell: pwsh
+        run: .\tests\publish.ps1
