@@ -1,0 +1,23 @@
+[package]
+name = "file-xplorer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+chrono = "0.4"
+dirs = "6"
+trash = "5"
+windows = { version = "0.62", features = ["ApplicationModel_DataTransfer","Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_UI_Input_KeyboardAndMouse","Storage_Streams","Win32_System_WinRT","Win32_Media_MediaFoundation","Win32_System_Com_StructuredStorage","Win32_System_Variant","Win32_Graphics_Gdi"] }
+windows-collections = "0.3"
+rayon = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg","png","bmp","gif","webp","tiff","ico"] }
+
+[profile.release]
+opt-level = 2
+strip = true
+
+[[bin]]
+name = "xplorer"
+path = "src/main.rs"
+
